@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>Inspiration Lab - Category Editable</title>
+    <style>
+        :root { 
+            --apple-bg: #FBFBFD;
+            --apple-panel: rgba(255, 255, 255, 0.85);
+            --apple-accent: #007AFF;
+            --apple-text: #1D1D1F;
+            --apple-text-sub: #86868B;
+            --apple-card-shadow: 0 10px 40px rgba(0,0,0,0.06);
+        }
+        
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: var(--apple-bg); font-family: -apple-system, BlinkMacSystemFont, sans-serif; color: var(--apple-text); overflow: hidden; }
+        .app-container { display: flex; width: 100vw; height: 100vh; }
+
+        /* 侧边菜单 */
+        .side-menu {
+            width: 72px; background: rgba(255,255,255,0.6); border-right: 1px solid rgba(0,0,0,0.05);
+            display: flex; flex-direction: column; align-items: center; padding-top: 30px; z-index: 1100; backdrop-filter: blur(20px);
+        }
+        .menu-item {
+            width: 44px; height: 44px; border-radius: 12px; margin-bottom: 24px;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: 0.25s; color: var(--apple-text-sub);
+        }
+        .menu-item svg { width: 22px; height: 22px; stroke-width: 1.5; fill: none; stroke: currentColor; }
+        .menu-item.active { background: white; color: var(--apple-accent); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+
+        /* 面板容器 */
+        .side-panel {
+            width: 360px; height: calc(100vh - 32px); background: var(--apple-panel); 
+            margin: 16px 0; border-radius: 24px; border: 1px solid rgba(255,255,255,0.5);
+            box-shadow: var(--apple-card-shadow); display: flex; flex-direction: column; 
+            overflow: hidden; z-index: 1000; backdrop-filter: blur(40px);
+        }
+        .panel-content { flex: 1; display: none; flex-direction: column; padding: 20px; overflow: hidden; }
+        .panel-content.active { display: flex; }
+
+        /* 分类选项卡横向滑动 */
+        #tabsHeader { 
+            display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 12px 2px; 
+            border-bottom: 1px solid rgba(0,0,0,0.05); flex-shrink: 0;
+            scrollbar-width: none; -ms-overflow-style: none;
+        }
+        #tabsHeader::-webkit-scrollbar { display: none; }
+        
+        .tab-pill { 
+            padding: 6px 14px; border-radius: 10px; font-size: 12px; cursor: pointer; 
+            background: rgba(0,0,0,0.05); color: var(--apple-text-sub); 
+            transition: 0.2s; white-space: nowrap; flex-shrink: 0;
+        }
+        .tab-pill.active { background: var(--apple-text); color: white; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+
+        /* 滚动区域 */
+        .inbox-scroll-area { flex: 1; overflow-y: auto; margin-top: 10px; padding-right: 4px; }
+        .inbox-scroll-area::-webkit-scrollbar { width: 4px; }
+        .inbox-scroll-area::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 10px; }
+
+        #globalInboxList { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 5px; }
+        .inbox-item { 
+            background: white; border-radius: 10px; border: 1px solid rgba(0,0,0,0.03);
+            padding: 8px 10px; cursor: grab; position: relative; 
+            min-height: 28px; display: flex; align-items: center; transition: 0.2s;
+        }
+        .del-btn-mini {
+            position: absolute; top: -5px; right: -5px; width: 16px; height: 16px;
+            background: #FF3B30; color: white; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 9px; cursor: pointer; opacity: 0; transition: 0.2s; box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .inbox-item:hover .del-btn-mini { opacity: 1; }
+
+        /* 画布 */
+        #viewport { flex: 1; height: 100vh; overflow: auto; position: relative; }
+        .canvas-header { position: absolute; top: 24px; left: 24px; z-index: 100; display: flex; align-items: center; gap: 12px; }
+        .title-box { background: rgba(255,255,255,0.8); backdrop-filter: blur(20px); padding: 8px 20px; border-radius: 40px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); border: 1px solid rgba(255,255,255,0.5); }
+        .title-box input { border: none; font-weight: 600; outline: none; background: transparent; width: 180px; font-size: 14px; }
+        .btn-round-add { width: 36px; height: 36px; border-radius: 50%; background: var(--apple-accent); color: white; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,122,255,0.3); font-size: 20px; }
+        #canvas { width: 5000px; height: 5000px; background-image: radial-gradient(#d1d1d6 1px, transparent 1px); background-size: 40px 40px; }
+        .sphere { position: absolute; width: 84px; height: 84px; border-radius: 50%; display: flex; align-items: center; justify-content: center; padding: 12px; text-align: center; cursor: move; box-shadow: 0 8px 20px rgba(0,0,0,0.08); transition: transform 0.2s; z-index: 10; font-size: 11px; }
+        .sphere:hover .del-btn-mini { opacity: 1; width: 20px; height: 20px; top: 0; right: 0; }
+
+        .btn-apple { background: var(--apple-accent); color: white; border: none; padding: 8px 16px; border-radius: 40px; cursor: pointer; font-size: 13px; flex-shrink: 0; }
+        .btn-ghost { background: rgba(0,0,0,0.05); color: var(--apple-text); border: none; padding: 10px; border-radius: 12px; cursor: pointer; font-size: 13px; width: 100%; text-align: left; margin-bottom: 8px; }
+        .input-area { background: rgba(0,0,0,0.05); border-radius: 16px; padding: 14px; margin-bottom: 16px; flex-shrink: 0; }
+        textarea { width: 100%; height: 60px; border: none; outline: none; background: transparent; resize: none; font-family: inherit; font-size: 14px; }
+        
+        /* 编辑分类的输入框样式 */
+        .cat-edit-input { border: none; background: transparent; font-size: 13px; font-family: inherit; width: 120px; outline: none; border-bottom: 1px solid transparent; transition: 0.2s; }
+        .cat-edit-input:focus { border-bottom-color: var(--apple-accent); }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="side-menu">
+        <div class="menu-item active" onclick="switchPanel('lab')" id="btn-lab"><svg viewBox="0 0 24 24"><path d="M12 2v20M5 12h14" stroke="currentColor"/></svg></div>
+        <div class="menu-item" onclick="switchPanel('topics')" id="btn-topics"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zm10 0h6v6h-6zm0 10h6v6h-6zm-10 0h6v6H4z" stroke="currentColor"/></svg></div>
+        <div class="menu-item" onclick="switchPanel('config')" id="btn-config"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" stroke="currentColor"/></svg></div>
+    </div>
+
+    <div class="side-panel">
+        <div id="panel-lab" class="panel-content active">
+            <h3 style="flex-shrink:0; margin-bottom:15px;">灵感素材</h3>
+            <div class="input-area">
+                <textarea id="globalInput" placeholder="在此快速捕捉一个想法..."></textarea>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+                    <select id="categorySelect" onchange="state.activeTab = this.value; renderAll();" style="background:transparent; border:none; font-size:12px; outline:none;"></select>
+                    <button class="btn-apple" onclick="addGlobalInbox()">存入池子</button>
+                </div>
+            </div>
+            
+            <div id="tabsHeader"></div>
+            
+            <div class="inbox-scroll-area">
+                <div id="globalInboxList"></div>
+            </div>
+        </div>
+
+        <div id="panel-topics" class="panel-content">
+            <h3 style="flex-shrink:0; margin-bottom:15px;">方案管理</h3>
+            <div class="inbox-scroll-area">
+                <div id="topicList"></div>
+            </div>
+        </div>
+
+        <div id="panel-config" class="panel-content">
+            <h3 style="flex-shrink:0; margin-bottom:15px;">设置与分类</h3>
+            <div class="inbox-scroll-area">
+                <div id="catManager" style="margin-bottom:24px;"></div>
+                <button class="btn-apple" style="width:100%; margin-bottom:30px;" onclick="addNewCategoryPrompt()">添加新分类</button>
+                
+                <div style="padding:15px; background:rgba(0,0,0,0.03); border-radius:16px;">
+                    <h4 style="margin-top:0">数据留存</h4>
+                    <button class="btn-ghost" style="background:white" onclick="exportData()">💾 导出备份 (.json)</button>
+                    <button class="btn-ghost" style="background:white" onclick="document.getElementById('importFile').click()">📂 导入数据文件</button>
+                    <input type="file" id="importFile" style="display:none" onchange="importData(event)">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="viewport">
+        <div class="canvas-header">
+            <div class="title-box">
+                <input type="text" id="currentTopicNameInput" onchange="renameTopic(this.value)" placeholder="方案名称">
+            </div>
+            <button class="btn-round-add" onclick="createNewTopic()">+</button>
+        </div>
+        <div id="canvas" ondragover="event.preventDefault()" ondrop="handleDrop(event)"></div>
+    </div>
+</div>
+
+<script>
+    let state = JSON.parse(localStorage.getItem('v25_1_data')) || {
+        globalInbox: [],
+        topics: [{ id: 1, name: "默认脑暴方案", cards: [] }],
+        categories: [{ name: "💡 想法", color: "#007AFF" }, { name: "🎨 视觉", color: "#AF52DE" }],
+        activeTopicId: 1,
+        activeTab: "💡 想法"
+    };
+
+    function init() { renderAll(); }
+    function save() { localStorage.setItem('v25_1_data', JSON.stringify(state)); }
+
+    function renderAll() {
+        renderGlobalInbox();
+        renderTopicList();
+        renderCategories();
+        renderCanvas();
+        const t = state.topics.find(x => x.id === state.activeTopicId);
+        document.getElementById('currentTopicNameInput').value = t ? t.name : "";
+        save();
+    }
+
+    // --- 方案管理 ---
+    function createNewTopic() {
+        const n = { id: Date.now(), name: "未命名方案", cards: [] };
+        state.topics.push(n);
+        state.activeTopicId = n.id;
+        renderAll();
+    }
+    function renameTopic(val) {
+        const t = state.topics.find(x => x.id === state.activeTopicId);
+        if(t) { t.name = val; save(); renderTopicList(); }
+    }
+    function renderTopicList() {
+        const list = document.getElementById('topicList'); list.innerHTML = '';
+        state.topics.forEach(t => {
+            const card = document.createElement('div');
+            card.className = `inbox-item ${t.id === state.activeTopicId ? 'active' : ''}`;
+            card.style.height = "40px"; card.style.marginBottom = "8px"; card.style.padding = "0 12px";
+            card.innerHTML = `<div onclick="selectTopic(${t.id})" style="cursor:pointer;flex:1;font-weight:500;">${t.name}</div>`;
+            if(state.topics.length > 1) {
+                const del = document.createElement('div');
+                del.className = 'del-btn-mini'; del.innerHTML = '✕'; del.style.opacity = "0.3";
+                del.onclick = (e) => {
+                    e.stopPropagation();
+                    if(confirm(`确定删除方案 "${t.name}" 吗？`)) {
+                        state.topics = state.topics.filter(x => x.id !== t.id);
+                        if(state.activeTopicId === t.id) state.activeTopicId = state.topics[0].id;
+                        renderAll();
+                    }
+                };
+                card.appendChild(del);
+            }
+            list.appendChild(card);
+        });
+    }
+    function selectTopic(id) { state.activeTopicId = id; renderAll(); }
+
+    // --- 灵感素材池 ---
+    function renderGlobalInbox() {
+        const tabs = document.getElementById('tabsHeader'); tabs.innerHTML = '';
+        state.categories.forEach(c => {
+            const pill = document.createElement('div');
+            pill.className = `tab-pill ${state.activeTab === c.name ? 'active' : ''}`;
+            pill.innerText = c.name;
+            pill.onclick = () => { state.activeTab = c.name; renderAll(); };
+            tabs.appendChild(pill);
+        });
+
+        const listContainer = document.getElementById('globalInboxList'); listContainer.innerHTML = '';
+        const filtered = state.globalInbox.filter(i => i.category === state.activeTab);
+        filtered.forEach(item => {
+            const idxInGlobal = state.globalInbox.findIndex(x => x.id === item.id);
+            const card = document.createElement('div');
+            card.className = 'inbox-item'; card.draggable = true;
+            card.ondragstart = (e) => e.dataTransfer.setData('text/plain', idxInGlobal);
+            card.innerHTML = `<div style="font-size:12px; line-height:1.2;">${item.text}</div>`;
+            const del = document.createElement('div');
+            del.className = 'del-btn-mini'; del.innerHTML = '✕';
+            del.onclick = (e) => { e.stopPropagation(); if(confirm("删除素材？")) { state.globalInbox.splice(idxInGlobal,1); renderAll(); } };
+            card.appendChild(del);
+            listContainer.appendChild(card);
+        });
+        const sel = document.getElementById('categorySelect');
+        sel.innerHTML = state.categories.map(c => `<option value="${c.name}" ${c.name === state.activeTab ? 'selected' : ''}>${c.name}</option>`).join('');
+    }
+
+    function addGlobalInbox() {
+        const text = document.getElementById('globalInput').value.trim();
+        if(!text) return;
+        state.globalInbox.push({ id: Date.now(), text, category: state.activeTab, color: state.categories.find(c => c.name === state.activeTab)?.color });
+        document.getElementById('globalInput').value = '';
+        renderAll();
+    }
+
+    // --- 分类管理（带重命名功能） ---
+    function renderCategories() {
+        const container = document.getElementById('catManager');
+        container.innerHTML = '';
+        state.categories.forEach((c, i) => {
+            const row = document.createElement('div');
+            row.className = 'inbox-item';
+            row.style.cssText = 'margin-bottom:8px; padding:10px; justify-content:space-between; background:white;';
+            
+            // 颜色小球 + 输入框
+            row.innerHTML = `
+                <div style="display:flex; align-items:center;">
+                    <i style="width:10px; height:10px; border-radius:50%; background:${c.color}; display:inline-block; margin-right:10px;"></i>
+                    <input type="text" class="cat-edit-input" value="${c.name}" 
+                        onchange="renameCategory(${i}, this.value)" 
+                        placeholder="分类名称...">
+                </div>
+                <span onclick="deleteCategory(${i})" style="cursor:pointer; opacity:0.3; font-size:14px;">✕</span>
+            `;
+            container.appendChild(row);
+        });
+    }
+
+    function renameCategory(index, newName) {
+        if(!newName.trim()) return;
+        const oldName = state.categories[index].name;
+        // 1. 更新分类表
+        state.categories[index].name = newName;
+        // 2. 级联更新所有灵感素材所属的分类名
+        state.globalInbox.forEach(item => {
+            if(item.category === oldName) item.category = newName;
+        });
+        // 3. 如果当前激活的分类是被改名的那个，同步激活状态
+        if(state.activeTab === oldName) state.activeTab = newName;
+        
+        renderAll();
+    }
+
+    function deleteCategory(index) {
+        if(state.categories.length <= 1) return alert("至少保留一个分类");
+        if(confirm(`确定删除分类 "${state.categories[index].name}" 吗？该分类下的素材将不再可见（但不会被删除）。`)) {
+            state.categories.splice(index, 1);
+            state.activeTab = state.categories[0].name;
+            renderAll();
+        }
+    }
+
+    function addNewCategoryPrompt() {
+        const n = prompt("输入新分类名称:"); 
+        if(n && n.trim()) { 
+            state.categories.push({name: n.trim(), color: '#'+Math.floor(Math.random()*16777215).toString(16)}); 
+            renderAll(); 
+        }
+    }
+
+    // --- 其余功能逻辑 ---
+    function renderCanvas() {
+        const canvas = document.getElementById('canvas');
+        const topic = state.topics.find(t => t.id === state.activeTopicId);
+        canvas.innerHTML = ''; if(!topic) return;
+        topic.cards.forEach(data => {
+            const sphere = document.createElement('div');
+            sphere.className = 'sphere';
+            const hex = (data.color || "#007AFF").replace('#','');
+            const r = parseInt(hex.substring(0,2), 16), g = parseInt(hex.substring(2,4), 16), b = parseInt(hex.substring(4,6), 16);
+            sphere.style.background = `radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9) 0%, rgba(${r},${g},${b},0.3) 100%)`;
+            sphere.style.left = data.x + 'px'; sphere.style.top = data.y + 'px';
+            sphere.innerHTML = `<div class="content">${data.text}</div>`;
+            const del = document.createElement('div');
+            del.className = 'del-btn-mini'; del.innerHTML = '✕';
+            del.onclick = (e) => { e.stopPropagation(); topic.cards = topic.cards.filter(c => c.id !== data.id); renderAll(); };
+            sphere.appendChild(del);
+            sphere.onmousedown = (e) => {
+                if(e.target.classList.contains('del-btn-mini')) return;
+                let p3 = e.clientX, p4 = e.clientY;
+                document.onmousemove = (ev) => {
+                    data.x = sphere.offsetLeft - (p3 - ev.clientX); data.y = sphere.offsetTop - (p4 - ev.clientY);
+                    p3 = ev.clientX; p4 = ev.clientY; sphere.style.left = data.x + "px"; sphere.style.top = data.y + "px";
+                };
+                document.onmouseup = () => { document.onmousemove = null; save(); };
+            };
+            canvas.appendChild(sphere);
+        });
+    }
+    function handleDrop(e) {
+        const idx = e.dataTransfer.getData("text/plain"); if(idx === "") return;
+        const topic = state.topics.find(t => t.id === state.activeTopicId);
+        const rect = document.getElementById('canvas').getBoundingClientRect();
+        const scrollLeft = document.getElementById('viewport').scrollLeft;
+        const scrollTop = document.getElementById('viewport').scrollTop;
+        topic.cards.push({ ...state.globalInbox[idx], id: Date.now()+Math.random(), x: e.clientX - rect.left + scrollLeft - 42, y: e.clientY - rect.top + scrollTop - 42 });
+        renderAll();
+    }
+    function exportData() {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url; link.download = `backup_${new Date().getTime()}.json`; link.click();
+    }
+    function importData(event) {
+        const file = event.target.files[0]; if(!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const imported = JSON.parse(e.target.result);
+                if(imported.topics) { state = imported; renderAll(); alert("导入成功"); }
+            } catch(e) { alert("文件解析失败"); }
+        };
+        reader.readAsText(file);
+    }
+    function switchPanel(p) {
+        document.querySelectorAll('.panel-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+        document.getElementById('panel-'+p).classList.add('active');
+        document.getElementById('btn-'+p).classList.add('active');
+    }
+
+    init();
+</script>
+</body>
+</html>
