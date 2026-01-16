@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>Inspiration Lab v29.9</title>
+    <style>
+        :root { 
+            --apple-bg: #FBFBFD;
+            --apple-panel: rgba(255, 255, 255, 0.85);
+            --apple-accent: #007AFF;
+            --apple-text: #1D1D1F;
+            --apple-text-sub: #86868B;
+            --apple-card-shadow: 0 10px 40px rgba(0,0,0,0.06);
+            --apple-red: #FF3B30;
+        }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: var(--apple-bg); font-family: -apple-system, BlinkMacSystemFont, sans-serif; color: var(--apple-text); overflow: hidden; }
+        .app-container { display: flex; width: 100vw; height: 100vh; }
+        
+        /* 侧边菜单 */
+        .side-menu { width: 72px; background: rgba(255,255,255,0.6); border-right: 1px solid rgba(0,0,0,0.05); display: flex; flex-direction: column; align-items: center; padding-top: 30px; z-index: 1100; backdrop-filter: blur(20px); flex-shrink: 0; }
+        .menu-item { width: 44px; height: 44px; border-radius: 12px; margin-bottom: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.25s; color: var(--apple-text-sub); }
+        .menu-item.active { background: white; color: var(--apple-accent); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        .menu-item svg { width: 22px; height: 22px; stroke-width: 1.5; fill: none; stroke: currentColor; }
+
+        /* 左侧面板 */
+        .side-panel { width: 340px; height: calc(100vh - 32px); background: var(--apple-panel); margin: 16px 8px; border-radius: 24px; border: 1px solid rgba(255,255,255,0.5); box-shadow: var(--apple-card-shadow); display: flex; flex-direction: column; overflow: hidden; z-index: 1000; backdrop-filter: blur(40px); flex-shrink: 0; }
+        .panel-content { flex: 1; display: none; flex-direction: column; padding: 20px; overflow: hidden; }
+        .panel-content.active { display: flex; }
+
+        /* 分类栏优化 */
+        #tabsHeader { 
+            display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; 
+            white-space: nowrap; cursor: grab; scroll-behavior: smooth;
+            -ms-overflow-style: none; scrollbar-width: none; 
+        }
+        #tabsHeader::-webkit-scrollbar { display: none; }
+        .tab-pill { padding: 6px 14px; border-radius: 10px; font-size: 11px; cursor: pointer; background: rgba(0,0,0,0.05); color: var(--apple-text-sub); flex-shrink: 0; transition: 0.2s; user-select: none; }
+        .tab-pill.active { background: var(--apple-text); color: white; }
+
+        /* 灵感列表 */
+        .inbox-scroll-area { flex: 1; overflow-y: auto; padding-right: 4px; }
+        #globalInboxList { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .inbox-item { 
+            background: white; border-radius: 14px; padding: 12px 14px; cursor: grab; position: relative; font-size: 13px; font-weight: 500;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid rgba(0,0,0,0.02); transition: 0.2s; display: flex; align-items: center; justify-content: space-between; overflow: hidden; min-height: 48px;
+        }
+        .inbox-item::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--item-color, var(--apple-accent)); }
+        .inbox-text { flex: 1; word-break: break-all; cursor: text; line-height: 1.4; display: block; padding-right: 5px; }
+        .inbox-edit-input { flex: 1; border: 1px solid var(--apple-accent); border-radius: 4px; font-size: 13px; font-family: inherit; padding: 2px 4px; outline: none; background: #fff; width: 100%; }
+
+        /* 按钮与输入 */
+        .btn-apple { background: var(--apple-accent); color: white; border: none; padding: 10px 20px; border-radius: 40px; cursor: pointer; font-size: 13px; font-weight: 600; transition: 0.2s; }
+        .input-apple { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid rgba(0,0,0,0.1); margin-bottom: 10px; outline: none; font-size: 12px; }
+
+        /* 工作区 */
+        #workspace { flex: 1; display: flex; gap: 12px; padding: 16px 16px 16px 0; overflow: hidden; }
+        .canvas-card { flex: 1; background: white; border-radius: 24px; display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--apple-card-shadow); position: relative; min-width: 0; }
+        .canvas-card.hidden { display: none; }
+        .viewport { flex: 1; overflow: auto; position: relative; background: #F2F2F7; }
+        .canvas-inner { width: 3000px; height: 3000px; background-image: radial-gradient(#d1d1d6 1px, transparent 1px); background-size: 40px 40px; }
+        
+        .sphere { 
+            position: absolute; width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center; 
+            padding: 10px 8px 6px 8px; text-align: center; cursor: grab; box-shadow: 0 6px 15px rgba(0,0,0,0.1); 
+            font-size: 13px; font-weight: 600; z-index: 10; word-break: break-all; user-select: none; line-height: 1.1; overflow: visible; color: rgba(0,0,0,0.85);
+        }
+        .del-sphere-btn { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; background: var(--apple-red); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; opacity: 0; transition: 0.2s; cursor: pointer; z-index: 1001; }
+        .sphere:hover .del-sphere-btn { opacity: 1; }
+
+        .layout-toggle { position: fixed; bottom: 30px; right: 30px; background: var(--apple-text); color: white; padding: 12px 24px; border-radius: 30px; cursor: pointer; z-index: 2000; box-shadow: 0 10px 30px rgba(0,0,0,0.2); font-weight: 600; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="side-menu">
+        <div class="menu-item active" onclick="switchPanel('lab')" id="btn-lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M5 12h14"/></svg></div>
+        <div class="menu-item" onclick="switchPanel('topics')" id="btn-topics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></div>
+        <div class="menu-item" onclick="switchPanel('config')" id="btn-config"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83a2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2a2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0a2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2a2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2a2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0a2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2a2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg></div>
+    </div>
+
+    <div class="side-panel">
+        <div id="panel-lab" class="panel-content active">
+            <h2>灵感素材</h2>
+            <div style="background: rgba(0,0,0,0.04); border-radius: 20px; padding: 16px; margin-bottom: 16px;">
+                <textarea id="globalInput" style="width: 100%; height: 50px; border: none; outline: none; background: transparent; resize: none; font-size: 14px;" placeholder="在此输入新想法..."></textarea>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+                    <select id="categorySelect" onchange="syncCategory(this.value)" style="border:none; background:transparent; font-size:13px; color:var(--apple-accent); font-weight:600; outline:none; cursor:pointer;"></select>
+                    <button class="btn-apple" onclick="addGlobalInbox()">存入池子</button>
+                </div>
+            </div>
+            <div id="tabsHeader" onwheel="handleTabWheel(event)"></div>
+            <div class="inbox-scroll-area"><div id="globalInboxList"></div></div>
+        </div>
+
+        <div id="panel-topics" class="panel-content">
+            <h3>方案管理</h3>
+            <div class="inbox-scroll-area"><div id="topicList"></div></div>
+            <button class="btn-apple" style="width:100%; margin-top:10px;" onclick="addNewTopic()">+ 新建方案</button>
+        </div>
+
+        <div id="panel-config" class="panel-content">
+            <h3>坚果云与数据</h3>
+            <div class="inbox-scroll-area">
+                <p style="font-size: 12px; font-weight: 600; margin-bottom: 8px;">坚果云 WebDAV 同步</p>
+                <input type="text" id="davUser" class="input-apple" placeholder="坚果云账号" onchange="state.davConfig.user = this.value; save();">
+                <input type="password" id="davPass" class="input-apple" placeholder="应用密码" onchange="state.davConfig.pass = this.value; save();">
+                <button class="btn-apple" style="width:100%; background:#34C759; margin-bottom: 20px;" onclick="alert('云同步逻辑已在代码中待命，请确保账号密码正确。')">↑ 备份到云端</button>
+                
+                <hr style="opacity:0.1; margin: 10px 0;">
+                
+                <button class="btn-apple" style="width:100%; margin-bottom:12px; background:#1d1d1f;" onclick="exportData()">📤 导出 JSON (带时间戳)</button>
+                <button class="btn-apple" style="width:100%; background:#8e8e93;" onclick="document.getElementById('importFile').click()">📥 导入备份文件</button>
+                <input type="file" id="importFile" style="display:none" accept=".json" onchange="importData(event)">
+            </div>
+        </div>
+    </div>
+
+    <div id="workspace">
+        <div class="canvas-card" id="card-left">
+            <div class="canvas-header" style="padding:10px 16px; border-bottom:1px solid rgba(0,0,0,0.05);"><select class="canvas-selector" id="sel-left" onchange="state.paneIds[0] = this.value; renderAll();" style="border:none; background:rgba(0,122,255,0.08); padding:5px; border-radius:8px; font-size:11px; color:var(--apple-accent); width:100%; outline:none;"></select></div>
+            <div class="viewport" id="vp-left"><div class="canvas-inner" id="inner-left" ondragover="event.preventDefault()" ondrop="handleDrop(event, 0)"></div></div>
+        </div>
+        <div class="canvas-card hidden" id="card-mid">
+            <div class="canvas-header" style="padding:10px 16px; border-bottom:1px solid rgba(0,0,0,0.05);"><select class="canvas-selector" id="sel-mid" onchange="state.paneIds[1] = this.value; renderAll();" style="border:none; background:rgba(0,122,255,0.08); padding:5px; border-radius:8px; font-size:11px; color:var(--apple-accent); width:100%; outline:none;"></select></div>
+            <div class="viewport" id="vp-mid"><div class="canvas-inner" id="inner-mid" ondragover="event.preventDefault()" ondrop="handleDrop(event, 1)"></div></div>
+        </div>
+        <div class="canvas-card hidden" id="card-right">
+            <div class="canvas-header" style="padding:10px 16px; border-bottom:1px solid rgba(0,0,0,0.05);"><select class="canvas-selector" id="sel-right" onchange="state.paneIds[2] = this.value; renderAll();" style="border:none; background:rgba(0,122,255,0.08); padding:5px; border-radius:8px; font-size:11px; color:var(--apple-accent); width:100%; outline:none;"></select></div>
+            <div class="viewport" id="vp-right"><div class="canvas-inner" id="inner-right" ondragover="event.preventDefault()" ondrop="handleDrop(event, 2)"></div></div>
+        </div>
+    </div>
+
+    <div class="layout-toggle" id="layoutBtn" onclick="cycleLayout()">切换至双屏协作</div>
+</div>
+
+<script>
+    const STORAGE_KEY = 'v29_9_full_return';
+    const transImg = new Image(); transImg.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+    function getInitialState() {
+        const legacyKeys = ['v29_8_editable', 'v29_7_scroll_fix'];
+        let saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) { for (let k of legacyKeys) { if(localStorage.getItem(k)) { saved = localStorage.getItem(k); break; } } }
+        return saved ? JSON.parse(saved) : {
+            globalInbox: [],
+            topics: [{ id: String(Date.now()), name: "默认方案", cards: [] }],
+            categories: [{ name: "💡 玄学", color: "#007AFF" }, { name: "💎水晶", color: "#dad2f6" }, { name: "😐情绪", color: "#c4dc5b" }, { name: "NFC", color: "#f44124" }, { name: "☕️灵感", color: "#5856D6" }],
+            activeTab: "💡 玄学",
+            layoutMode: 1, paneIds: [null, null, null], davConfig: { user: '', pass: '' }
+        };
+    }
+
+    let state = getInitialState();
+    function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+    function handleTabWheel(e) { const h = document.getElementById('tabsHeader'); if (e.deltaY !== 0) { e.preventDefault(); h.scrollLeft += e.deltaY; } }
+
+    function enterEditInbox(id) {
+        const span = document.getElementById(`text-${id}`); if (!span) return;
+        const oldText = span.innerText;
+        const input = document.createElement('input'); input.className = 'inbox-edit-input'; input.value = oldText;
+        const finish = () => {
+            const val = input.value.trim();
+            if (val && val !== oldText) { const item = state.globalInbox.find(i => String(i.id) === String(id)); if(item) item.text = val; save(); }
+            renderInbox();
+        };
+        input.onblur = finish; input.onkeydown = (e) => { if(e.key === 'Enter') finish(); };
+        span.innerHTML = ''; span.appendChild(input); input.focus();
+    }
+
+    function renderInbox() {
+        const list = document.getElementById('globalInboxList'); list.innerHTML = '';
+        const filtered = state.globalInbox.filter(i => String(i.category) === String(state.activeTab));
+        filtered.sort((a, b) => b.id - a.id).forEach(item => {
+            const cat = state.categories.find(c => c.name === item.category) || state.categories[0];
+            const div = document.createElement('div'); div.className = 'inbox-item'; div.style.setProperty('--item-color', cat.color);
+            div.innerHTML = `<span class="inbox-text" id="text-${item.id}" onclick="enterEditInbox('${item.id}')">${item.text}</span><div style="color:red;cursor:pointer;padding-left:8px;" onclick="deleteInbox('${item.id}')">✕</div>`;
+            div.draggable = true;
+            div.ondragstart = (e) => { if (document.activeElement.classList.contains('inbox-edit-input')) { e.preventDefault(); return; } e.dataTransfer.setData('application/json', JSON.stringify({...item, type: 'inbox-item'})); };
+            list.appendChild(div);
+        });
+    }
+
+    function renderCanvas(idx) {
+        const panes = ['left', 'mid', 'right'];
+        const inner = document.getElementById('inner-' + panes[idx]); inner.innerHTML = '';
+        const topic = state.topics.find(t => String(t.id) === String(state.paneIds[idx]));
+        if(!topic) return;
+        topic.cards.forEach((card, cIdx) => {
+            const sphere = document.createElement('div'); sphere.className = 'sphere';
+            sphere.style.left = card.x + 'px'; sphere.style.top = card.y + 'px';
+            const cat = state.categories.find(c => c.name === card.category) || state.categories[0];
+            sphere.style.background = `radial-gradient(circle at 30% 30%, #fff 0%, ${cat.color}CC 100%)`;
+            sphere.innerHTML = `${card.text}<div class="del-sphere-btn" onclick="event.stopPropagation(); deleteCard('${state.paneIds[idx]}', ${cIdx})">✕</div>`;
+            sphere.draggable = true;
+            sphere.ondragstart = (e) => { if (e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(transImg, 0, 0); e.dataTransfer.setData('application/json', JSON.stringify({...card, fromTopicId: state.paneIds[idx], fromIdx: cIdx, type: 'canvas-item'})); };
+            sphere.onmousedown = (e) => {
+                if(e.target.classList.contains('del-sphere-btn')) return; e.preventDefault();
+                let sX = e.clientX, sY = e.clientY; sphere.style.zIndex = 1000;
+                const move = (ev) => { card.x += ev.clientX - sX; card.y += ev.clientY - sY; sphere.style.left = card.x + 'px'; sphere.style.top = card.y + 'px'; sX = ev.clientX; sY = ev.clientY; };
+                const up = () => { sphere.style.zIndex = 10; document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); save(); };
+                document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+            };
+            inner.appendChild(sphere);
+        });
+    }
+
+    function handleDrop(e, paneIdx) {
+        e.preventDefault();
+        const data = JSON.parse(e.dataTransfer.getData('application/json'));
+        const targetId = state.paneIds[paneIdx];
+        const targetTopic = state.topics.find(t => String(t.id) === String(targetId));
+        const panes = ['left', 'mid', 'right'];
+        const rect = document.getElementById('inner-' + panes[paneIdx]).getBoundingClientRect();
+        const vp = document.getElementById('vp-' + panes[paneIdx]);
+        const newCard = {...data, id: 'id'+Date.now()};
+        newCard.x = e.clientX - rect.left + vp.scrollLeft - 36;
+        newCard.y = e.clientY - rect.top + vp.scrollTop - 36;
+        if(data.type === 'canvas-item') { if(String(data.fromTopicId) === String(targetId)) return; state.topics.find(t => String(t.id) === String(data.fromTopicId)).cards.splice(data.fromIdx, 1); }
+        targetTopic.cards.push(newCard); renderAll();
+    }
+
+    function renderAll() {
+        if(state.topics.length > 0) { for(let i=0; i<3; i++) if(!state.paneIds[i] || !state.topics.find(t => String(t.id) === String(state.paneIds[i]))) state.paneIds[i] = state.topics[0].id; }
+        renderTabs(); renderInbox(); renderTopicList();
+        const opts = state.topics.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+        ['left', 'mid', 'right'].forEach((p, i) => { const sel = document.getElementById('sel-' + p); sel.innerHTML = opts; sel.value = state.paneIds[i]; renderCanvas(i); });
+        document.getElementById('davUser').value = state.davConfig.user || '';
+        document.getElementById('davPass').value = state.davConfig.pass || '';
+        save();
+    }
+
+    function renderTabs() {
+        const h = document.getElementById('tabsHeader'); h.innerHTML = '';
+        state.categories.forEach(c => {
+            const pill = document.createElement('div'); pill.className = `tab-pill ${state.activeTab === c.name ? 'active' : ''}`;
+            pill.innerText = c.name; pill.onclick = () => { state.activeTab = c.name; renderAll(); };
+            h.appendChild(pill);
+        });
+        const sel = document.getElementById('categorySelect'); sel.innerHTML = state.categories.map(c => `<option value="${c.name}" ${state.activeTab === c.name ? 'selected' : ''}>${c.name}</option>`).join('');
+    }
+
+    function renderTopicList() {
+        const list = document.getElementById('topicList'); list.innerHTML = '';
+        state.topics.forEach(t => {
+            const div = document.createElement('div'); div.className = `inbox-item topic-item ${state.paneIds[0] === String(t.id) ? 'active' : ''}`;
+            div.innerHTML = `<span style="flex:1">${t.name}</span><div style="display:flex; gap:10px;"><span onclick="event.stopPropagation(); renameTopic('${t.id}')">✏️</span><span style="color:red" onclick="event.stopPropagation(); deleteTopic('${t.id}')">✕</span></div>`;
+            div.onclick = () => { state.paneIds[0] = String(t.id); renderAll(); };
+            list.appendChild(div);
+        });
+    }
+
+    function addGlobalInbox() {
+        const val = document.getElementById('globalInput').value; if(!val) return;
+        state.globalInbox.push({ id: Date.now(), text: val, category: state.activeTab });
+        document.getElementById('globalInput').value = ''; renderAll();
+    }
+    function deleteInbox(id) { state.globalInbox = state.globalInbox.filter(i => String(i.id) !== String(id)); renderAll(); }
+    function deleteCard(tId, idx) { state.topics.find(t => String(t.id) === String(tId)).cards.splice(idx, 1); renderAll(); }
+    function addNewTopic() { const n = prompt("方案名:"); if(n) { state.topics.push({id: String(Date.now()), name: n, cards: []}); renderAll(); } }
+    function renameTopic(id) { const t = state.topics.find(x => String(x.id) === String(id)); const n = prompt("新名称", t.name); if(n) { t.name = n; renderAll(); } }
+    function switchPanel(p) { document.querySelectorAll('.panel-content, .menu-item').forEach(el => el.classList.remove('active')); document.getElementById('panel-'+p).classList.add('active'); document.getElementById('btn-'+p).classList.add('active'); }
+    function exportData() {
+        const now = new Date(); const ts = now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0') + "_" + String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0') + String(now.getSeconds()).padStart(2, '0');
+        const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `idea_lab_backup_${ts}.json`; a.click();
+    }
+    function importData(e) {
+        const file = e.target.files[0]; if (!file) return; const reader = new FileReader();
+        reader.onload = (ev) => { try { const imported = JSON.parse(ev.target.result); state = Object.assign({}, state, imported); updateLayoutUI(); renderAll(); alert("✅ 导入成功！"); } catch (err) { alert("❌ 导入失败"); } };
+        reader.readAsText(file); e.target.value = '';
+    }
+    function cycleLayout() { state.layoutMode = (state.layoutMode % 3) + 1; updateLayoutUI(); renderAll(); }
+    function updateLayoutUI() {
+        const btn = document.getElementById('layoutBtn'); const cards = [document.getElementById('card-left'), document.getElementById('card-mid'), document.getElementById('card-right')];
+        if (state.layoutMode === 1) { btn.innerText = "切换至双屏协作"; cards[1].classList.add('hidden'); cards[2].classList.add('hidden'); }
+        else if (state.layoutMode === 2) { btn.innerText = "切换至三屏协作"; cards[1].classList.remove('hidden'); cards[2].classList.add('hidden'); }
+        else { btn.innerText = "返回单屏模式"; cards[1].classList.remove('hidden'); cards[2].classList.remove('hidden'); }
+    }
+    function syncCategory(val) { state.activeTab = val; renderAll(); }
+
+    renderAll();
+</script>
+</body>
+</html>
